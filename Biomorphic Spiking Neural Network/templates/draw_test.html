@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>BSE-10k | Hopfield Memory</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+:root{
+  --bg:#04060f;--bg2:#070c1a;--bg3:#0c1226;
+  --bdr:rgba(79,138,255,.18);--bdr2:rgba(79,138,255,.09);
+  --accent:#5f9aff;--teal:#00e5c3;--amber:#f5a623;
+  --red:#ff6b6b;--yellow:#ffe566;--green:#00e676;
+  --text:#dde8ff;--muted:#6a82a8;--muted2:#8fa8c8;
+  --font:'Inter','Courier New',monospace;--mono:'Courier New',monospace;
+  --r:12px;--rs:8px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 60%,rgba(0,230,118,.07) 0%,transparent 70%),
+    radial-gradient(ellipse 50% 50% at 80% 30%,rgba(79,138,255,.08) 0%,transparent 70%),
+    radial-gradient(ellipse 40% 40% at 50% 90%,rgba(0,229,195,.04) 0%,transparent 70%);}
+#app{position:relative;z-index:1;height:100vh;display:grid;grid-template-rows:52px 1fr 110px;}
+
+/* ── TOPBAR (injected separately) ── */
+
+/* ── MAIN ── */
+#main{display:grid;grid-template-columns:280px 1fr 240px;gap:1px;background:rgba(79,138,255,.06);overflow:hidden;min-height:0;}
+.col{background:rgba(5,9,20,.92);display:flex;flex-direction:column;overflow:hidden;min-height:0;}
+.col-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--bdr2);flex-shrink:0;background:rgba(7,12,28,.85);}
+.col-title{font-size:9px;letter-spacing:2.5px;color:#7ab0ff;font-weight:600;text-transform:uppercase;}
+.tag{font-size:8px;padding:2px 8px;border-radius:20px;background:rgba(79,138,255,.14);color:#8ab4ff;letter-spacing:1px;border:1px solid rgba(79,138,255,.25);}
+.tag-teal{background:rgba(0,229,195,.12);color:#00e5c3;border-color:rgba(0,229,195,.25);}
+.tag-green{background:rgba(0,230,118,.12);color:#00e676;border-color:rgba(0,230,118,.25);}
+
+/* ── COL 1: DRAW PAD ── */
+#pad-body{flex:1;display:flex;flex-direction:column;padding:14px 16px;gap:10px;overflow-y:auto;min-height:0;}
+#pad-wrap{flex:1;min-height:160px;max-height:260px;position:relative;border-radius:var(--r);overflow:hidden;
+  border:1px solid rgba(0,230,118,.3);background:#060e1c;
+  box-shadow:0 0 0 1px rgba(0,230,118,.08),inset 0 0 50px rgba(0,230,118,.04);}
+#pad{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none;}
+#pad-grid-overlay{position:absolute;inset:0;pointer-events:none;opacity:.06;
+  background-image:linear-gradient(rgba(0,230,118,1) 1px,transparent 1px),linear-gradient(90deg,rgba(0,230,118,1) 1px,transparent 1px);
+  background-size:6.25% 6.25%;}
+#pad-corner{position:absolute;top:8px;right:10px;font-size:8px;color:rgba(0,230,118,.5);letter-spacing:1px;pointer-events:none;}
+#ghost-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:var(--r);opacity:0.25;}
+.hint-row{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.hint-lbl{font-size:8px;letter-spacing:2px;color:var(--muted2);white-space:nowrap;}
+#hint-select{flex:1;min-width:0;background:rgba(0,230,118,.06);border:1px solid rgba(0,230,118,.2);border-radius:var(--rs);color:var(--text);font-family:var(--mono);font-size:10px;padding:5px 8px;outline:none;cursor:pointer;}
+#hint-select option{background:#0c1226;color:var(--text);}
+.hint-btn{flex-shrink:0;padding:5px 8px;border-radius:6px;background:rgba(255,107,107,.14);color:#ff8e8e;border:1px solid rgba(255,107,107,.28);font-family:var(--mono);font-size:10px;cursor:pointer;transition:.15s;white-space:nowrap;}
+.hint-btn:hover{background:rgba(255,107,107,.26);}
+.ctrl-row{display:flex;gap:8px;flex-shrink:0;}
+.cbtn{flex:1;padding:9px 6px;border-radius:var(--rs);border:1px solid transparent;cursor:pointer;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.8px;transition:all .2s;white-space:nowrap;}
+.cbtn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.4);}
+.cbtn-clear{background:rgba(255,107,107,.14);color:#ff8e8e;border-color:rgba(255,107,107,.28);}
+.cbtn-store{background:rgba(79,138,255,.14);color:#7ab0ff;border-color:rgba(79,138,255,.28);}
+.cbtn-recall{background:linear-gradient(135deg,rgba(0,230,118,.2),rgba(0,229,195,.2));color:#00e676;border-color:rgba(0,230,118,.35);font-size:11px;flex:1.5;}
+.input-row{display:flex;gap:8px;flex-shrink:0;align-items:center;}
+.field{flex:1;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--bdr);border-radius:var(--rs);color:var(--text);font-family:var(--mono);font-size:11px;padding:7px 10px;outline:none;transition:border-color .2s;}
+.field:focus{border-color:#5f9aff;background:rgba(79,138,255,.07);}
+.field::placeholder{color:var(--muted);}
+.tr-section{flex-shrink:0;padding:10px 12px;background:rgba(0,230,118,.04);border:1px solid rgba(0,230,118,.15);border-radius:var(--rs);}
+.tr-label{font-size:8px;letter-spacing:2px;color:var(--muted2);margin-bottom:7px;}
+.tr-row{display:flex;gap:6px;}
+.tr-btn{flex-shrink:0;padding:7px 12px;border-radius:6px;background:rgba(0,230,118,.14);color:#00e676;border:1px solid rgba(0,230,118,.3);font-family:var(--mono);font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s;}
+.tr-btn:hover{background:rgba(0,230,118,.25);}
+#text-recall-hint{font-size:9px;color:var(--muted2);min-height:10px;margin-top:5px;}
+#pad-hint{font-size:9px;color:var(--muted2);flex-shrink:0;padding:4px 0;border-top:1px solid var(--bdr2);}
+
+/* ── HOPFIELD INTERNALS ── */
+#hop-body{flex:1;display:flex;flex-direction:column;padding:10px 14px;gap:10px;overflow-y:auto;min-height:0;}
+#energy-section{flex-shrink:0;}
+.section-lbl{font-size:8px;letter-spacing:2px;color:var(--muted2);margin-bottom:6px;}
+#energy-canvas{width:100%;height:70px;border-radius:6px;border:1px solid rgba(0,230,118,.15);display:block;}
+#weight-section{flex-shrink:0;}
+#weight-canvas{width:100%;height:120px;border-radius:6px;border:1px solid rgba(79,138,255,.15);display:block;}
+#conv-section{flex-shrink:0;}
+#conv-steps{display:flex;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto;}
+.step-row{display:flex;align-items:center;gap:8px;font-size:9px;padding:3px 6px;border-radius:4px;background:rgba(79,138,255,.05);border:1px solid rgba(79,138,255,.1);}
+.step-num{color:var(--muted2);width:40px;flex-shrink:0;font-family:var(--mono);}
+.step-energy{color:#ffcc66;font-family:var(--mono);width:70px;flex-shrink:0;}
+.step-delta{font-family:var(--mono);font-size:8px;}
+.step-final{color:#00e676;}
+#grids-section{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;}
+.grid-cell{display:flex;flex-direction:column;gap:4px;}
+.grid-lbl{font-size:8px;letter-spacing:1.5px;color:var(--muted2);}
+.grid-cv{width:100%;aspect-ratio:1;border-radius:6px;display:block;}
+.grid-input  {border:1px solid rgba(0,230,118,.3);}
+.grid-recalled{border:1px solid rgba(0,230,118,.45);}
+.grid-stored {border:1px solid rgba(0,230,118,.45);}
+.grid-overlap{border:1px solid rgba(0,230,118,.45);}
+
+/* ── RESULT SECTION ── */
+#result-section{
+  flex-shrink:0;padding:14px;border-bottom:1px solid var(--bdr2);
+  background:rgba(0,230,118,.03);
+}
+/* Confidence score — big, green, glowing */
+#result-letter{
+  font-size:44px;font-weight:700;color:#00e676;
+  letter-spacing:6px;line-height:1;font-family:var(--mono);transition:color .3s;
+  text-shadow:0 0 20px rgba(0,230,118,.55),0 0 40px rgba(0,230,118,.2);
+}
+#result-name{font-size:12px;color:#ffe566;margin-top:6px;letter-spacing:.5px;font-weight:500;}
+#result-conf{
+  font-size:11px;color:#00e676;margin-top:4px;font-family:var(--mono);
+  text-shadow:0 0 10px rgba(0,230,118,.4);
+  font-weight:600;
+}
+#result-steps{font-size:9px;color:#7ab0ff;margin-top:3px;font-family:var(--mono);}
+/* Confidence bar — thicker, green, glowing */
+.conf-track{height:6px;background:rgba(0,230,118,.08);border-radius:3px;overflow:hidden;margin-top:10px;border:1px solid rgba(0,230,118,.15);}
+.conf-fill{height:100%;background:linear-gradient(90deg,#00e676,#00ffb0);border-radius:3px;transition:width .5s;width:0%;box-shadow:0 0 8px rgba(0,230,118,.6);}
+#top5{display:flex;flex-direction:column;gap:4px;margin-top:12px;}
+.t5r{display:flex;align-items:center;gap:6px;}
+.t5n{font-size:10px;color:#ffe566;font-weight:700;font-family:var(--mono);width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.t5bg{flex:1;background:rgba(0,230,118,.07);height:4px;border-radius:2px;overflow:hidden;border:1px solid rgba(0,230,118,.12);}
+.t5f{height:100%;background:linear-gradient(90deg,#00e676,#00ffb0);border-radius:2px;transition:width .35s;}
+.t5p{font-size:9px;color:#7ab0ff;width:30px;text-align:right;font-family:var(--mono);}
+.mem-hdr{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--bdr2);flex-shrink:0;}
+.mem-title{font-size:8px;letter-spacing:2px;color:var(--muted2);}
+#mem-count{font-size:9px;color:#7ab0ff;font-family:var(--mono);}
+#mem-wrap{flex:1;overflow-y:auto;padding:6px;}
+.mem-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;margin-bottom:3px;background:rgba(79,138,255,.04);border:1px solid rgba(79,138,255,.1);cursor:pointer;transition:all .15s;}
+.mem-item:hover{border-color:rgba(0,230,118,.3);background:rgba(0,230,118,.05);}
+.mem-item.active{border-color:#00e676;background:rgba(0,230,118,.08);}
+.mem-mini{border-radius:3px;flex-shrink:0;}
+.mem-name{font-size:10px;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mem-cells{font-size:8px;color:var(--muted2);flex-shrink:0;font-family:var(--mono);}
+.mem-del{color:#ff8e8e;font-size:11px;cursor:pointer;padding:0 2px;flex-shrink:0;opacity:.5;transition:.15s;}
+.mem-del:hover{opacity:1;}
+#mem-wrap::-webkit-scrollbar{width:3px;}
+#mem-wrap::-webkit-scrollbar-thumb{background:rgba(0,230,118,.2);border-radius:2px;}
+
+/* ── FOOTER ── */
+#footer{background:rgba(79,138,255,.05);display:grid;grid-template-columns:repeat(5,1fr);gap:1px;}
+.fc{background:rgba(5,9,20,.95);padding:8px 12px;display:flex;flex-direction:column;gap:2px;}
+.fc-lbl{font-size:7px;letter-spacing:2px;color:var(--muted2);text-transform:uppercase;}
+.fc-val{font-size:15px;font-weight:700;color:var(--text);font-family:var(--mono);}
+.fc-sub{font-size:8px;color:var(--muted2);}
+
+/* ── UNIVERSAL TOPBAR ── */
+#topbar{display:flex;align-items:center;height:52px;background:rgba(8,12,26,.97);border-bottom:1px solid rgba(79,138,255,.15);backdrop-filter:blur(12px);flex-shrink:0;}
+.tb-brand{display:flex;align-items:center;gap:10px;padding:0 20px;height:100%;border-right:1px solid rgba(79,138,255,.07);}
+.tb-logo{font-family:'Courier New',monospace;font-size:13px;letter-spacing:4px;color:#5f9aff;font-weight:700;}
+.tb-sub{font-size:9px;color:#4a6080;letter-spacing:2px;}
+.tb-nav{display:flex;align-items:stretch;height:100%;margin-left:4px;}
+.tb-nav a{display:flex;align-items:center;padding:0 16px;font-size:10px;font-weight:500;letter-spacing:1.5px;text-decoration:none;color:#4a6080;border-bottom:2px solid transparent;transition:all .2s;text-transform:uppercase;}
+.tb-nav a:hover{color:#dde8ff;background:rgba(255,255,255,.03);}
+.tb-nav a.on{color:#00e5c3;border-bottom-color:#00e5c3;background:rgba(0,229,195,.05);}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:10px;padding-right:18px;}
+.tb-status{font-size:9px;color:#4a6080;letter-spacing:1px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="tb-brand">
+    <span class="tb-logo">BSE-10k</span>
+    <span class="tb-sub">BIOMORPHIC SPIKING ENGINE</span>
+  </div>
+  <nav class="tb-nav">
+    <a href="/">SIMULATION</a>
+    <a href="/vision">VISION INTEL</a>
+    <a href="/hopfield" class="on">HOPFIELD MEM</a>
+  </nav>
+  <div class="tb-right">
+    <span class="tb-status" id="tb-status">READY</span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- COL 1: Draw Pad -->
+  <div class="col">
+    <div class="col-hdr">
+      <span class="col-title">Draw Pad</span>
+      <span class="tag tag-teal" id="mode-badge">READY</span>
+    </div>
+    <div id="pad-body">
+      <div id="pad-wrap">
+        <canvas id="pad"></canvas>
+        <canvas id="ghost-canvas"></canvas>
+        <div id="pad-grid-overlay"></div>
+        <div id="pad-corner">16×16</div>
+      </div>
+
+      <!-- Hint selector: pick stored pattern to show as ghost -->
+      <div class="hint-row">
+        <span class="hint-lbl">SHOW HINT</span>
+        <select id="hint-select">
+          <option value="">— none —</option>
+        </select>
+        <button class="hint-btn" id="b-hint-clear">✕</button>
+      </div>
+      <div class="input-row">
+        <input id="pat-name" class="field" type="text" placeholder="Name this pattern…" maxlength="20">
+      </div>
+      <div class="ctrl-row">
+        <button class="cbtn cbtn-clear"  id="b-clear">✕ CLEAR</button>
+        <button class="cbtn cbtn-store"  id="b-learn">⊕ STORE</button>
+        <button class="cbtn cbtn-recall" id="b-recall">▶ HOPFIELD RECALL</button>
+      </div>
+      <div class="tr-section">
+        <div class="tr-label">RECALL BY TEXT</div>
+        <div class="tr-row">
+          <input id="recall-text" class="field" type="text" placeholder="Type name to find…" maxlength="20">
+          <button class="tr-btn" id="b-text-recall">FIND</button>
+        </div>
+        <div id="text-recall-hint"></div>
+      </div>
+      <div id="pad-hint">Draw any pattern, name it, press STORE to teach Hopfield</div>
+    </div>
+  </div>
+
+  <!-- COL 2: Result + Memory (was col 3) -->
+  <div class="col">
+    <div class="col-hdr">
+      <span class="col-title">Recall Result</span>
+      <span class="tag" id="res-badge">NO MEMORY</span>
+    </div>
+    <div id="result-section">
+      <div id="result-letter">—</div>
+      <div id="result-name">Store patterns to begin</div>
+      <div id="result-conf">—</div>
+      <div id="result-steps">—</div>
+      <div class="conf-track"><div class="conf-fill" id="conf-fill"></div></div>
+      <div id="top5"></div>
+    </div>
+    <div class="mem-hdr">
+      <span class="mem-title">MEMORY BANK</span>
+      <span id="mem-count">0 stored</span>
+    </div>
+    <div id="mem-wrap">
+      <div style="font-size:10px;color:var(--muted);padding:16px 8px;text-align:center;line-height:1.8;">
+        No patterns yet.<br>Draw something<br>and press STORE.
+      </div>
+    </div>
+  </div>
+
+  <!-- COL 3: Hopfield Internals (was col 2) -->
+  <div class="col">
+    <div class="col-hdr">
+      <span class="col-title">Hopfield Internals</span>
+      <span class="tag" id="hop-badge">W = 0</span>
+    </div>
+    <div id="hop-body">
+
+      <!-- 4 grid canvases: input / recalled / closest stored / overlap — all green -->
+      <div id="grids-section">
+        <div class="grid-cell">
+          <div class="grid-lbl">INPUT (NOISY)</div>
+          <canvas id="g-input"   class="grid-cv grid-input"></canvas>
+        </div>
+        <div class="grid-cell">
+          <div class="grid-lbl">RECALLED (Wˢ)</div>
+          <canvas id="g-recalled" class="grid-cv grid-recalled"></canvas>
+        </div>
+        <div class="grid-cell">
+          <div class="grid-lbl">STORED ATTRACTOR</div>
+          <canvas id="g-stored"  class="grid-cv grid-stored"></canvas>
+        </div>
+        <div class="grid-cell">
+          <div class="grid-lbl">OVERLAP vs STORED</div>
+          <canvas id="g-overlap" class="grid-cv grid-overlap"></canvas>
+        </div>
+      </div>
+
+      <!-- Convergence steps -->
+      <div id="conv-section">
+        <div class="section-lbl">CONVERGENCE STEPS (E = −½ sᵀWs)</div>
+        <div id="conv-steps">
+          <div style="font-size:9px;color:var(--muted);padding:6px;">Run recall to see energy minimisation…</div>
+        </div>
+      </div>
+
+      <!-- Energy plot -->
+      <div id="energy-section">
+        <div class="section-lbl">LYAPUNOV ENERGY OVER STEPS</div>
+        <canvas id="energy-canvas"></canvas>
+      </div>
+
+      <!-- Weight matrix heatmap -->
+      <div id="weight-section">
+        <div class="section-lbl">WEIGHT MATRIX W (256×256 heatmap)</div>
+        <canvas id="weight-canvas"></canvas>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div id="footer">
+  <div class="fc"><div class="fc-lbl">Stored Patterns</div><div class="fc-val" id="f-count">0</div><div class="fc-sub">in weight matrix</div></div>
+  <div class="fc"><div class="fc-lbl">Matrix Size</div><div class="fc-val" id="f-wsize">256×256</div><div class="fc-sub">synaptic weights</div></div>
+  <div class="fc"><div class="fc-lbl">Final Energy</div><div class="fc-val" id="f-energy">—</div><div class="fc-sub">E = −½ sᵀWs</div></div>
+  <div class="fc"><div class="fc-lbl">Conv. Steps</div><div class="fc-val" id="f-steps">—</div><div class="fc-sub">to attractor</div></div>
+  <div class="fc"><div class="fc-lbl">Overlap</div><div class="fc-val" id="f-overlap">—</div><div class="fc-sub">vs stored pattern</div></div>
+</div>
+
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+//  REAL HOPFIELD NETWORK — STRICT BINARY SNN
+//
+//  Input/output: pure {0, 1} spike patterns — no floats anywhere
+//
+//  The only internal conversion:
+//    spike 1 → bipolar +1  (neuron fired)
+//    spike 0 → bipolar -1  (neuron silent = active inhibition)
+//  This conversion is just 2*s-1, done in integer arithmetic.
+//
+//  STORE (Hebbian, integer weights):
+//    bi = 2*spike_i - 1        →  {-1, +1}
+//    W[i][j] += bi * bj        →  W is Int32Array, increments by ±1
+//    W[i][i]  = 0              →  no self-connections
+//
+//  RECALL (synchronous update):
+//    h_i = Σ_j W[i][j] * (2*s[j]-1)   →  integer sum
+//    s_i = h_i >= 0 ? 1 : 0            →  output is {0,1} spike
+//
+//  ENERGY (Lyapunov, integer):
+//    E = -½ Σ_ij W[i][j] * (2*s[i]-1) * (2*s[j]-1)
+// ════════════════════════════════════════════════════════════════
+
+const N = 256;  // 16×16 spike pattern
+
+// W is Int32Array — integer weights, no floats ever
+// Each store adds ±1 per synapse pair
+let W = new Int32Array(N * N);
+
+// Memory stores only binary {0,1} spike patterns
+// [{name, spikes: Uint8Array(N), cells: int}]
+const memory = [];
+
+// ── CORE: Store a spike pattern (Hebbian, integer) ────────────────
+function hopfieldStore(spikes) {
+  // spikes: Uint8Array of {0,1}
+  // W[i][j] += (2*s_i - 1) * (2*s_j - 1)  → adds ±1, stays integer
+  for(let i=0;i<N;i++){
+    const bi = spikes[i]===1 ? 1 : -1;  // bipolar inline, integer
+    for(let j=0;j<N;j++){
+      if(i===j) continue;
+      const bj = spikes[j]===1 ? 1 : -1;
+      W[i*N+j] += bi * bj;  // Int32 += Int32 — no float ever
+    }
+  }
+}
+
+// ── CORE: Recall — synchronous update until convergence ───────────
+// Input:  Uint8Array of {0,1} spikes
+// Output: Uint8Array of {0,1} spikes + integer energies + steps
+function hopfieldRecall(spikes, maxSteps=20) {
+  // Working state: Uint8Array {0,1}
+  const s = new Uint8Array(spikes);
+  const energies = [];
+  let steps = 0;
+
+  for(let step=0;step<maxSteps;step++){
+    const prev = new Uint8Array(s);
+
+    // Synchronous update — integer arithmetic only
+    for(let i=0;i<N;i++){
+      let h = 0;
+      for(let j=0;j<N;j++){
+        h += W[i*N+j] * (2*s[j]-1);  // W is Int32, (2s-1) is ±1 → h is integer
+      }
+      s[i] = h >= 0 ? 1 : 0;  // output is 0 or 1 — spike or silence
+    }
+    steps++;
+
+    // Energy = -½ Σ W[i][j]*(2s[i]-1)*(2s[j]-1)  — integer
+    let E = 0;
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++)
+      E += W[i*N+j] * (2*s[i]-1) * (2*s[j]-1);
+    energies.push(-E >> 1);  // integer divide by 2
+
+    // Convergence: no neuron changed state
+    let converged = true;
+    for(let i=0;i<N;i++) if(s[i]!==prev[i]){ converged=false; break; }
+    if(converged) break;
+  }
+
+  return { spikes: s, energies, steps };
+}
+
+// ── CORE: Energy of a spike state (integer) ───────────────────────
+function hopfieldEnergy(spikes) {
+  let E = 0;
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++)
+    E += W[i*N+j] * (2*spikes[i]-1) * (2*spikes[j]-1);
+  return -E >> 1;
+}
+
+// ── CORE: Identify closest stored pattern ────────────────────────
+// Overlap m = (1/N) Σ ξ_i_bipolar * s_i_bipolar  (Hopfield order parameter)
+// Range: -1 (anti-pattern) to +1 (perfect match)
+function identifyPattern(recalled) {
+  if(!memory.length) return null;
+  return memory.map(m => {
+    let overlap = 0;
+    for(let i=0;i<N;i++)
+      overlap += (2*m.spikes[i]-1) * (2*recalled[i]-1);  // integer dot product
+    return { name:m.name, spikes:m.spikes, overlap:overlap/N };
+  }).sort((a,b) => b.overlap - a.overlap);
+}
+
+// ── CORE: Remove a pattern from W (unlearn) ──────────────────────
+function hopfieldUnstore(spikes) {
+  for(let i=0;i<N;i++){
+    const bi = spikes[i]===1 ? 1 : -1;
+    for(let j=0;j<N;j++){
+      if(i===j) continue;
+      W[i*N+j] -= bi * (spikes[j]===1 ? 1 : -1);
+    }
+  }
+}
+
+// ── Canvas / Draw Pad ────────────────────────────────────────────
+const pad = document.getElementById('pad');
+const ctx = pad.getContext('2d',{willReadFrequently:true});
+let drawing=false, lx=0, ly=0, hasDrawn=false, autoT=null;
+
+function initCtx(){
+  ctx.fillStyle='#060e1c'; ctx.fillRect(0,0,pad.width,pad.height);
+  ctx.strokeStyle='#fff';
+  ctx.lineWidth=Math.max(14,Math.round(pad.width/16));
+  ctx.lineCap='round'; ctx.lineJoin='round';
+}
+function sizePad(){
+  const w=document.getElementById('pad-wrap').clientWidth;
+  const h=document.getElementById('pad-wrap').clientHeight;
+  if(pad.width===w&&pad.height===h)return;
+  pad.width=w||300; pad.height=h||300; initCtx();
+  applyHint(); // re-draw ghost at new size
+}
+window.addEventListener('load',()=>setTimeout(sizePad,80));
+window.addEventListener('resize',sizePad);
+
+function getPos(e){
+  const r=pad.getBoundingClientRect(),s=e.touches?e.touches[0]:e;
+  return[(s.clientX-r.left)*(pad.width/r.width),(s.clientY-r.top)*(pad.height/r.height)];
+}
+function stroke(e){
+  const[x,y]=getPos(e);
+  ctx.strokeStyle='#fff'; ctx.lineWidth=Math.max(14,Math.round(pad.width/16));
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(lx,ly); ctx.lineTo(x,y); ctx.stroke();
+  lx=x; ly=y; hasDrawn=true;
+  updateInputGrid();
+}
+pad.addEventListener('mousedown', e=>{drawing=true;[lx,ly]=getPos(e);});
+pad.addEventListener('mousemove', e=>{if(!drawing)return;stroke(e);});
+pad.addEventListener('mouseup',   ()=>{drawing=false;scheduleAutoRecall();});
+pad.addEventListener('mouseleave',()=>{drawing=false;});
+pad.addEventListener('touchstart',e=>{e.preventDefault();drawing=true;[lx,ly]=getPos(e);});
+pad.addEventListener('touchmove', e=>{e.preventDefault();if(!drawing)return;stroke(e);});
+pad.addEventListener('touchend',  ()=>{drawing=false;scheduleAutoRecall();});
+
+function scheduleAutoRecall(){clearTimeout(autoT);if(memory.length>0)autoT=setTimeout(recall,700);}
+
+// ── Sample canvas → binary 8×8 ───────────────────────────────────
+function sampleBinary(){
+  const G=16;  // 16×16 grid
+  const pw=pad.width,ph=pad.height,bw=pw/G,bh=ph/G;
+  const d=ctx.getImageData(0,0,pw,ph).data,q=new Uint8Array(N);
+  for(let gy=0;gy<G;gy++) for(let gx=0;gx<G;gx++){
+    let s=0,c=0;
+    const x0=Math.floor(gx*bw),x1=Math.floor((gx+1)*bw);
+    const y0=Math.floor(gy*bh),y1=Math.floor((gy+1)*bh);
+    for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){s+=d[(y*pw+x)*4]/255;c++;}
+    q[gy*G+gx]=(c>0&&s/c>0.15)?1:0;
+  }
+  return q;
+}
+
+// ── Grid renderers ────────────────────────────────────────────────
+function renderGrid(id, pattern, opts={}){
+  const c=document.getElementById(id); if(!c)return;
+  const w=c.offsetWidth||160,h=c.offsetHeight||160;
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  const G=16;
+  const cs=Math.floor(Math.min(w,h)/G);
+  const ox=Math.floor((w-cs*G)/2),oy=Math.floor((h-cs*G)/2);
+  const g=c.getContext('2d');
+  g.fillStyle='#03050e'; g.fillRect(0,0,w,h);
+
+  for(let r=0;r<G;r++) for(let col=0;col<G;col++){
+    const v   = pattern[r*G+col];
+    const ref = opts.reference ? opts.reference[r*G+col] : null;
+    const x=ox+col*cs, y=oy+r*cs;
+
+    if(opts.overlap && ref!==null){
+      if(v&&ref)       g.fillStyle='rgba(0,229,195,.85)';
+      else if(v&&!ref) g.fillStyle='rgba(0,230,118,.5)';
+      else if(!v&&ref) g.fillStyle='rgba(255,107,107,.25)';
+      else             g.fillStyle='transparent';
+    } else {
+      g.fillStyle = v ? (opts.color||'rgba(79,138,255,.8)') : 'transparent';
+    }
+    if(v || (opts.overlap&&ref)) g.fillRect(x+1,y+1,Math.max(1,cs-1),Math.max(1,cs-1));
+    g.strokeStyle='rgba(255,255,255,.02)'; g.lineWidth=.5; g.strokeRect(x,y,cs,cs);
+  }
+}
+
+function renderMini(canvas,binary){
+  const G=16;
+  canvas.width=48;canvas.height=48;
+  const g=canvas.getContext('2d'),cs=3;
+  g.fillStyle='#0d1224'; g.fillRect(0,0,48,48);
+  g.fillStyle='#00e5c3';
+  for(let r=0;r<G;r++) for(let c=0;c<G;c++)
+    if(binary[r*G+c])g.fillRect(c*cs,r*cs,cs-.5,cs-.5);
+}
+
+function updateInputGrid(){
+  const q=sampleBinary();
+  renderGrid('g-input',q,{color:'rgba(0,230,118,.85)'});
+  document.getElementById('f-overlap').textContent='—';
+}
+
+// ── Ghost hint overlay ────────────────────────────────────────────
+// Renders a stored spike pattern as a semi-transparent teal guide
+// directly on top of the draw pad so the user can trace it exactly.
+function renderGhost(spikes){
+  const c=document.getElementById('ghost-canvas'); if(!c)return;
+  const pw=pad.width||300, ph=pad.height||300;
+  if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph;}
+  const g=c.getContext('2d');
+  g.clearRect(0,0,pw,ph);
+  if(!spikes){return;}  // no hint selected → clear
+
+  const G=16, bw=pw/G, bh=ph/G;
+  for(let gy=0;gy<G;gy++) for(let gx=0;gx<G;gx++){
+    if(!spikes[gy*G+gx]) continue;
+    const x=gx*bw, y=gy*bh;
+    // Filled teal block
+    g.fillStyle='rgba(0,229,195,0.55)';
+    g.fillRect(x+1,y+1,bw-2,bh-2);
+    // Bright border
+    g.strokeStyle='rgba(0,229,195,0.9)';
+    g.lineWidth=1;
+    g.strokeRect(x+1,y+1,bw-2,bh-2);
+  }
+}
+
+function updateHintSelect(){
+  const sel=document.getElementById('hint-select');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— none —</option>';
+  memory.forEach(m=>{
+    const opt=document.createElement('option');
+    opt.value=m.name; opt.textContent=m.name;
+    sel.appendChild(opt);
+  });
+  // Restore previous selection if still valid
+  if(memory.find(m=>m.name===cur)) sel.value=cur;
+  applyHint();
+}
+
+function applyHint(){
+  const sel=document.getElementById('hint-select');
+  const name=sel.value;
+  if(!name){renderGhost(null);return;}
+  const m=memory.find(m=>m.name===name);
+  if(m) renderGhost(m.spikes);
+  else  renderGhost(null);
+}
+
+document.getElementById('hint-select').addEventListener('change', applyHint);
+document.getElementById('b-hint-clear').onclick=()=>{
+  document.getElementById('hint-select').value='';
+  renderGhost(null);
+};
+
+// ── Weight matrix heatmap ─────────────────────────────────────────
+function renderWeightMatrix(){
+  const c=document.getElementById('weight-canvas'); if(!c)return;
+  const w=c.offsetWidth||200;
+  c.width=w; c.height=w; // square
+  const g=c.getContext('2d');
+  // Downsample 256×256 W to display resolution for performance
+  const DISP = Math.min(N, w); // display at canvas pixel resolution
+  const step = N / DISP;
+  let wmax=0;
+  for(let i=0;i<N*N;i++) if(Math.abs(W[i])>wmax) wmax=Math.abs(W[i]);
+  if(wmax===0){g.fillStyle='#07090f';g.fillRect(0,0,w,w);return;}
+  const imgData = g.createImageData(w, w);
+  for(let di=0;di<w;di++) for(let dj=0;dj<w;dj++){
+    const i=Math.floor(di*step), j=Math.floor(dj*step);
+    const v=W[i*N+j]/wmax;
+    const idx=(di*w+dj)*4;
+    if(v>0){imgData.data[idx]=0;imgData.data[idx+1]=Math.round(v*229);imgData.data[idx+2]=Math.round(v*195);imgData.data[idx+3]=255;}
+    else   {imgData.data[idx]=Math.round(-v*255);imgData.data[idx+1]=Math.round(-v*107);imgData.data[idx+2]=Math.round(-v*107);imgData.data[idx+3]=255;}
+  }
+  g.putImageData(imgData,0,0);
+}
+
+// ── Energy chart ──────────────────────────────────────────────────
+function renderEnergyChart(energies){
+  const c=document.getElementById('energy-canvas'); if(!c)return;
+  const w=c.offsetWidth||300;
+  c.width=w; c.height=70;
+  const g=c.getContext('2d');
+  g.fillStyle='#03050e'; g.fillRect(0,0,w,70);
+  if(!energies||!energies.length) return;
+
+  const mn=Math.min(...energies), mx=Math.max(...energies);
+  const range=mx-mn||1;
+  const pad2=8;
+
+  // Grid lines
+  g.strokeStyle='rgba(255,255,255,.04)'; g.lineWidth=.5;
+  [0,.5,1].forEach(t=>{
+    const y=pad2+(1-t)*(70-pad2*2);
+    g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke();
+  });
+
+  // Energy line
+  g.strokeStyle='var(--amber)'; g.lineWidth=2;
+  g.shadowBlur=6; g.shadowColor='var(--amber)';
+  g.beginPath();
+  energies.forEach((e,i)=>{
+    const x=(i/(Math.max(energies.length-1,1)))*(w-pad2*2)+pad2;
+    const y=pad2+(1-((e-mn)/range))*(70-pad2*2);
+    i===0?g.moveTo(x,y):g.lineTo(x,y);
+  });
+  g.stroke(); g.shadowBlur=0;
+
+  // Dots at each step
+  g.fillStyle='var(--amber)';
+  energies.forEach((e,i)=>{
+    const x=(i/(Math.max(energies.length-1,1)))*(w-pad2*2)+pad2;
+    const y=pad2+(1-((e-mn)/range))*(70-pad2*2);
+    g.beginPath(); g.arc(x,y,3,0,Math.PI*2); g.fill();
+  });
+
+  // Label
+  g.fillStyle='rgba(245,166,35,.6)'; g.font='8px Courier New';
+  g.fillText(`E₀=${energies[0].toFixed(1)}  →  E_final=${energies[energies.length-1].toFixed(1)}`,6,64);
+}
+
+// ── Convergence steps display ─────────────────────────────────────
+function renderConvergenceSteps(energies){
+  const wrap=document.getElementById('conv-steps');
+  wrap.innerHTML='';
+  if(!energies||!energies.length){
+    wrap.innerHTML='<div style="font-size:9px;color:var(--muted);padding:6px;">Run recall to see steps…</div>';
+    return;
+  }
+  energies.forEach((e,i)=>{
+    const row=document.createElement('div'); row.className='step-row';
+    const delta = i>0 ? energies[i]-energies[i-1] : 0;
+    const deltaStr = i===0 ? '' : (delta<=0?'↓ ':'↑ ')+Math.abs(delta).toFixed(2);
+    const deltaColor = delta<0?'var(--green)':delta>0?'var(--red)':'var(--muted)';
+    const isFinal = i===energies.length-1;
+    row.innerHTML=`
+      <span class="step-num">step ${i+1}</span>
+      <span class="step-energy">E = ${e.toFixed(3)}</span>
+      <span class="step-delta ${isFinal?'step-final':''}" style="color:${deltaColor}">
+        ${isFinal?'✓ CONVERGED':deltaStr}
+      </span>`;
+    wrap.appendChild(row);
+  });
+}
+
+// ── STORE ─────────────────────────────────────────────────────────
+document.getElementById('b-learn').onclick=()=>{
+  if(!hasDrawn){hint('Draw something first!');return;}
+  const spikes=sampleBinary();
+  const cells=Array.from(spikes).reduce((a,b)=>a+b,0);
+  if(cells<2){hint('Too faint — draw larger');return;}
+
+  const nameEl=document.getElementById('pat-name');
+  const name=nameEl.value.trim()||('Pattern-'+(memory.length+1));
+  const idx=memory.findIndex(m=>m.name===name);
+
+  if(idx>=0){
+    // Remove old pattern from W, store new
+    hopfieldUnstore(memory[idx].spikes);
+    memory[idx]={name, spikes:new Uint8Array(spikes), cells};
+    hopfieldStore(spikes);
+    hint(`Updated: "${name}" — W recomputed`);
+  } else {
+    memory.push({name, spikes:new Uint8Array(spikes), cells});
+    hopfieldStore(spikes);
+    hint(`Stored: "${name}" (${cells} active neurons)`);
+  }
+
+  nameEl.value=''; updateMemBank(); updateHintSelect(); renderWeightMatrix();
+  document.getElementById('hop-badge').textContent=`W: ${memory.length} patterns`;
+  clearPad(false);
+};
+
+// ── RECALL ────────────────────────────────────────────────────────
+document.getElementById('b-recall').onclick=recall;
+
+function recall(){
+  if(!hasDrawn){hint('Draw something first!');return;}
+  if(!memory.length){hint('Nothing stored — press STORE first');return;}
+
+  const spikes=sampleBinary();
+  if(Array.from(spikes).reduce((a,b)=>a+b,0)<1){hint('Too faint');return;}
+
+  // Run real Hopfield recall — input {0,1}, output {0,1}
+  const {spikes:recalled, energies, steps}=hopfieldRecall(spikes);
+
+  // Identify closest stored pattern by Hopfield order parameter
+  const matches=identifyPattern(recalled);
+  const best=matches[0];
+  // Hopfield order parameter m is in [-1, +1]
+  // Real match:   m ≈ 0.75 – 1.00
+  // Wrong pattern: m ≈ -0.5 – 0.30
+  // Threshold at 0.50: below → 0%, at 1.0 → 100%
+  const THRESH = 0.50;
+  const overlapPct = best.overlap < THRESH
+    ? 0
+    : Math.round(((best.overlap - THRESH) / (1 - THRESH)) * 100);
+  const conf = overlapPct;
+
+  // Render grids — all Uint8Array {0,1}
+  renderGrid('g-input',   spikes,         {color:'rgba(0,230,118,.8)'});
+  renderGrid('g-recalled',recalled,       {color:'rgba(0,230,118,.85)'});
+  renderGrid('g-stored',  best.spikes,    {color:'rgba(0,230,118,.8)'});
+  renderGrid('g-overlap', recalled,       {overlap:true, reference:best.spikes});
+
+  renderEnergyChart(energies);
+  renderConvergenceSteps(energies);
+
+  const el=document.getElementById('result-letter');
+  el.textContent=conf>0?(best.name.length<=4?best.name:best.name[0]):'?';
+  el.style.color=conf>50?'var(--green)':conf>0?'var(--amber)':'var(--red)';
+  document.getElementById('result-name').textContent=`"${best.name}"`;
+  document.getElementById('result-conf').textContent=
+    `Hopfield overlap m = ${best.overlap.toFixed(3)}  (${overlapPct}%)`;
+  document.getElementById('result-steps').textContent=
+    `Converged in ${steps} steps  |  E = ${energies[energies.length-1]}`;
+  document.getElementById('conf-fill').style.width=overlapPct+'%';
+  document.getElementById('res-badge').textContent=conf>50?'RECALLED':'WEAK MATCH';
+  document.getElementById('f-energy').textContent=energies[energies.length-1];
+  document.getElementById('f-steps').textContent=steps;
+  document.getElementById('f-overlap').textContent=overlapPct+'%';
+
+  const t5=document.getElementById('top5'); t5.innerHTML='';
+  matches.slice(0,5).forEach(({name,overlap})=>{
+    const pct=overlap<0.50?0:Math.round(((overlap-0.50)/(1-0.50))*100);
+    const row=document.createElement('div'); row.className='t5r';
+    const short=name.length>8?name.slice(0,7)+'…':name;
+    row.innerHTML=`<span class="t5n">${short}</span>
+      <div class="t5bg"><div class="t5f" style="width:${pct}%"></div></div>
+      <span class="t5p">${pct}%</span>`;
+    t5.appendChild(row);
+  });
+
+  document.querySelectorAll('.mem-item').forEach(el=>
+    el.classList.toggle('active',el.dataset.name===best.name));
+
+  // Auto-show the recalled pattern as ghost hint
+  const sel=document.getElementById('hint-select');
+  sel.value=best.name; applyHint();
+
+  hint(`Recalled "${best.name}" in ${steps} steps  |  overlap=${best.overlap.toFixed(3)}`);
+}
+
+// ── TEXT RECALL ───────────────────────────────────────────────────
+function textRecall(query){
+  const q=query.trim(); if(!q){setTRHint('');return;}
+  if(!memory.length){setTRHint('No patterns stored yet');return;}
+  let found=memory.find(m=>m.name.toLowerCase()===q.toLowerCase())
+    ||memory.find(m=>m.name.toLowerCase().startsWith(q.toLowerCase()))
+    ||memory.find(m=>m.name.toLowerCase().includes(q.toLowerCase()));
+  if(!found){
+    const sc=memory.map(m=>{const a=m.name.toLowerCase(),b=q.toLowerCase();let c=0;for(const ch of b)if(a.includes(ch))c++;return{m,score:c/Math.max(a.length,b.length)};}).sort((x,y)=>y.score-x.score);
+    if(sc[0].score>0)found=sc[0].m;
+  }
+  if(!found){setTRHint(`"${q}" not found`);return;}
+
+  renderGrid('g-stored',found.spikes,{color:'rgba(0,230,118,.8)'});
+  document.querySelectorAll('.mem-item').forEach(el=>
+    el.classList.toggle('active',el.dataset.name===found.name));
+  const el=document.getElementById('result-letter');
+  el.textContent=found.name.length<=4?found.name:found.name[0];
+  el.style.color='var(--yellow)';
+  document.getElementById('result-name').textContent=`"${found.name}" — stored`;
+  document.getElementById('result-conf').textContent=`${found.cells} active neurons`;
+  document.getElementById('result-steps').textContent=
+    `E at attractor = ${hopfieldEnergy(found.spikes)}`;
+
+  if(hasDrawn){
+    const spikes=sampleBinary();
+    const {spikes:recalled,energies,steps}=hopfieldRecall(spikes);
+    let overlap=0;
+    for(let i=0;i<N;i++) overlap+=(2*found.spikes[i]-1)*(2*recalled[i]-1);
+    overlap/=N;
+    const pct=overlap<0.50?0:Math.round(((overlap-0.50)/(1-0.50))*100);
+    renderGrid('g-input',   spikes,  {color:'rgba(0,230,118,.8)'});
+    renderGrid('g-recalled',recalled,{color:'rgba(0,230,118,.85)'});
+    renderGrid('g-overlap', recalled,{overlap:true,reference:found.spikes});
+    renderEnergyChart(energies);
+    renderConvergenceSteps(energies);
+    document.getElementById('result-conf').textContent=`Hopfield overlap m = ${overlap.toFixed(3)}  (${pct}%)`;
+    document.getElementById('result-steps').textContent=`Converged in ${steps} steps`;
+    document.getElementById('conf-fill').style.width=pct+'%';
+    document.getElementById('f-energy').textContent=energies[energies.length-1];
+    document.getElementById('f-steps').textContent=steps;
+    setTRHint(`"${found.name}" — overlap ${pct}%`);
+  } else {
+    setTRHint(`Showing stored "${found.name}"`);
+  }
+}
+document.getElementById('b-text-recall').onclick=()=>textRecall(document.getElementById('recall-text').value);
+document.getElementById('recall-text').addEventListener('keydown',e=>{if(e.key==='Enter')textRecall(e.target.value);});
+document.getElementById('recall-text').addEventListener('input',e=>textRecall(e.target.value));
+
+// ── CLEAR ────────────────────────────────────────────────────────
+document.getElementById('b-clear').onclick=()=>clearPad(true);
+function clearPad(ch=true){
+  initCtx(); hasDrawn=false;
+  renderGrid('g-input',new Uint8Array(N),{color:'rgba(0,230,118,.3)'});
+  if(ch)hint('Draw anything — letters, symbols, alien script…');
+}
+
+// ── MEMORY BANK ──────────────────────────────────────────────────
+function updateMemBank(){
+  const wrap=document.getElementById('mem-wrap');
+  document.getElementById('f-count').textContent=memory.length;
+  document.getElementById('mem-count').textContent=memory.length+' stored';
+  document.getElementById('res-badge').textContent=memory.length>0?memory.length+' STORED':'NO MEMORY';
+  wrap.innerHTML='';
+  if(!memory.length){
+    wrap.innerHTML='<div style="font-size:10px;color:var(--muted);padding:16px 8px;text-align:center;line-height:1.8;">No patterns yet.<br>Draw something<br>and press STORE.</div>';
+    return;
+  }
+  memory.forEach((m,idx)=>{
+    const item=document.createElement('div'); item.className='mem-item'; item.dataset.name=m.name;
+    const mini=document.createElement('canvas'); mini.className='mem-mini'; renderMini(mini,m.spikes);
+    const name=document.createElement('span'); name.className='mem-name'; name.textContent=m.name;
+    const cells=document.createElement('span'); cells.className='mem-cells'; cells.textContent=m.cells+'c';
+    const del=document.createElement('span'); del.className='mem-del'; del.textContent='✕';
+    del.onclick=e=>{
+      e.stopPropagation();
+      hopfieldUnstore(m.spikes);
+      memory.splice(idx,1);
+      updateMemBank(); updateHintSelect(); renderWeightMatrix();
+      document.getElementById('hop-badge').textContent=`W: ${memory.length} patterns`;
+      hint(`Deleted "${m.name}" — W updated`);
+    };
+    item.onclick=()=>{
+      document.querySelectorAll('.mem-item').forEach(el=>el.classList.remove('active'));
+      item.classList.add('active');
+      renderGrid('g-stored',m.spikes,{color:'rgba(0,230,118,.8)'});
+      const el=document.getElementById('result-letter');
+      el.textContent=m.name.length<=4?m.name:m.name[0]; el.style.color='var(--yellow)';
+      document.getElementById('result-name').textContent=`"${m.name}" — stored`;
+      document.getElementById('result-conf').textContent=`${m.cells} active neurons`;
+      document.getElementById('result-steps').textContent=`E at attractor = ${hopfieldEnergy(m.spikes)}`;
+    };
+    item.append(mini,name,cells,del); wrap.appendChild(item);
+  });
+}
+
+function hint(msg){document.getElementById('pad-hint').textContent=msg;}
+function setTRHint(m){document.getElementById('text-recall-hint').textContent=m;}
+
+// ── Init ──────────────────────────────────────────────────────────
+updateMemBank();
+hint('Draw any pattern, name it, press STORE to build Hopfield weight matrix');
+setTimeout(()=>{
+  renderGrid('g-input',   new Uint8Array(N),{color:'rgba(79,138,255,.4)'});
+  renderGrid('g-recalled',new Uint8Array(N),{color:'rgba(0,230,118,.3)'});
+  renderGrid('g-stored',  new Uint8Array(N),{color:'rgba(0,230,118,.3)'});
+  renderGrid('g-overlap', new Uint8Array(N),{color:'rgba(0,230,118,.3)'});
+  renderWeightMatrix();
+},150);
+</script>
+</body>
+</html>

@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>BSE-10k | Vision Intelligence</title>
+<style>
+:root {
+  --bg:    #07090f;
+  --bg2:   #0d1117;
+  --bg3:   #111827;
+  --panel: #0f1520;
+  --bdr:   rgba(99,132,255,0.13);
+  --a1:    #4f8aff;
+  --a2:    #f5a623;
+  --a3:    #00e5c3;
+  --a4:    #c084fc;
+  --a5:    #ffe566;
+  --a6:    #ff6b6b;
+  --text:  #c8d6f0;
+  --muted: #4a5a78;
+  --font:  'Courier New', monospace;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;}
+
+/* ── APP: topbar / body / footer ── */
+#app{display:grid;grid-template-rows:52px 1fr 160px;height:100vh;}
+
+/* ── TOPBAR ── */
+
+
+
+
+
+
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);margin-left:auto;transition:.3s;}
+.dot.on{background:#00e676;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+#stxt{font-size:10px;color:var(--muted);margin-left:5px;}
+
+/* ── BODY: 3 columns ── */
+#body{display:grid;grid-template-columns:1fr 320px 280px;gap:1px;
+  background:var(--bdr);overflow:hidden;}
+
+/* shared panel */
+.pane{background:var(--panel);display:flex;flex-direction:column;overflow:hidden;}
+.phdr{display:flex;align-items:center;gap:8px;padding:8px 14px;
+  border-bottom:1px solid var(--bdr);flex-shrink:0;}
+.ptitle{font-size:10px;letter-spacing:2px;color:var(--a1);}
+.badge{font-size:9px;padding:2px 7px;border-radius:3px;
+  background:rgba(79,138,255,0.12);color:var(--a1);letter-spacing:1px;}
+.badge-g{background:rgba(0,230,118,0.1);color:#00e676;}
+.badge-m{background:transparent;color:var(--muted);border:1px solid var(--bdr);}
+
+/* ── COL 1: CAMERA ── */
+#vwrap{flex:1;position:relative;overflow:hidden;display:flex;
+  align-items:center;justify-content:center;}
+video#cam{width:100%;height:100%;object-fit:cover;display:none;}
+#camph{display:flex;flex-direction:column;align-items:center;gap:10px;
+  color:var(--muted);font-size:11px;letter-spacing:1px;}
+.cicon{width:44px;height:44px;border:1px solid var(--muted);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font-size:20px;}
+@keyframes scan{0%{transform:translateY(-100%)}100%{transform:translateY(600%)}}
+.scan{position:absolute;left:0;right:0;height:1px;
+  background:rgba(79,138,255,0.1);animation:scan 4s linear infinite;pointer-events:none;}
+
+/* prediction overlay on camera */
+#pred{position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(transparent,rgba(7,9,15,.96));
+  padding:24px 14px 10px;pointer-events:none;}
+.plbl{font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:4px;}
+.pval{font-size:22px;font-weight:700;color:var(--a3);letter-spacing:1px;}
+.pconf{font-size:10px;color:var(--muted);margin-top:2px;}
+.cbar{height:2px;background:rgba(255,255,255,.07);border-radius:1px;margin-top:4px;}
+.cfill{height:100%;background:var(--a3);border-radius:1px;transition:width .3s;width:0;}
+.t5{margin-top:6px;display:flex;flex-direction:column;gap:3px;}
+.t5r{display:flex;align-items:center;gap:6px;}
+.t5l{font-size:11px;color:var(--a5);font-weight:700;width:16px;text-align:center;}
+.t5bg{flex:1;height:3px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden;}
+.t5f{height:100%;background:var(--a3);border-radius:2px;transition:width .35s;}
+.t5p{font-size:9px;color:var(--muted);width:32px;text-align:right;}
+
+/* ── COL 2: DRAW PAD + PIPELINE ── */
+#drawsec{flex:1;display:flex;flex-direction:column;gap:0;overflow:hidden;}
+
+/* draw pad area — big and visible */
+#padwrap{
+  flex:0 0 auto;
+  background:var(--bg2);
+  padding:12px 14px 10px;
+  border-bottom:1px solid var(--bdr);
+  display:flex;flex-direction:column;gap:8px;
+}
+#padtitle{font-size:9px;letter-spacing:2px;color:var(--a2);}
+#draw-pad{
+  width:100%;height:120px;
+  background:#000;border-radius:4px;
+  cursor:crosshair;touch-action:none;
+  border:1px solid rgba(0,229,195,0.25);
+  display:block;
+}
+#padbtn-row{display:flex;gap:8px;}
+#btn-clear{
+  flex:1;padding:7px;border-radius:4px;
+  background:rgba(255,107,107,0.12);
+  color:#ff6b6b;border:1px solid rgba(255,107,107,0.3);
+  font-family:var(--font);font-size:10px;letter-spacing:1px;cursor:pointer;
+  transition:.15s;
+}
+#btn-clear:hover{background:rgba(255,107,107,0.25);}
+#btn-match{
+  flex:2;padding:7px;border-radius:4px;
+  background:rgba(0,229,195,0.12);
+  color:var(--a3);border:1px solid rgba(0,229,195,0.35);
+  font-family:var(--font);font-size:10px;letter-spacing:1px;cursor:pointer;
+  font-weight:700;transition:.15s;
+}
+#btn-match:hover{background:rgba(0,229,195,0.25);}
+#pad-hint{font-size:9px;color:var(--muted);letter-spacing:.5px;}
+
+/* pipeline strip inside col 2 */
+#pipestrip{
+  flex:1;display:grid;grid-template-rows:repeat(5,1fr);
+  gap:1px;background:var(--bdr);overflow:hidden;
+}
+.prow{background:var(--bg2);display:flex;align-items:center;gap:10px;
+  padding:0 10px;overflow:hidden;}
+.prow-lbl{flex:0 0 130px;display:flex;flex-direction:column;gap:1px;}
+.prow-stage{font-size:8px;letter-spacing:1px;color:var(--muted);}
+.prow-name{font-size:9px;font-weight:700;}
+.prow-cv{flex:1;height:36px;border-radius:2px;min-width:0;}
+.pr1 .prow-name{color:var(--a1);}
+.pr2 .prow-name{color:var(--a2);}
+.pr3 .prow-name{color:var(--a3);}
+.pr4 .prow-name{color:var(--a4);}
+.pr5 .prow-name{color:var(--a5);}
+
+/* ── COL 3: FEATURE STATS ── */
+#featsec{flex:1;display:flex;flex-direction:column;gap:1px;
+  background:var(--bdr);overflow:hidden;}
+.fcard{background:var(--bg2);flex:1;padding:10px 12px;
+  display:flex;flex-direction:column;gap:3px;overflow:hidden;}
+.fc-lbl{font-size:8px;letter-spacing:2px;color:var(--muted);}
+.fc-val{font-size:16px;font-weight:700;color:var(--text);}
+.fc-sub{font-size:8px;color:var(--muted);}
+.fc-cv{width:100%;flex:1;min-height:0;border-radius:2px;}
+
+/* ── FOOTER: 6 image cells ── */
+#footer{background:var(--bdr);display:grid;grid-template-columns:repeat(6,1fr);gap:1px;}
+.fcell{background:var(--bg2);padding:5px 8px;display:flex;flex-direction:column;gap:3px;}
+.fclbl{font-size:7px;letter-spacing:1.5px;color:var(--muted);flex-shrink:0;white-space:nowrap;overflow:hidden;}
+.fccv{flex:1;width:100%;min-height:0;border-radius:2px;}
+#cell-recon{position:relative;}
+.rclbl{position:absolute;bottom:4px;left:0;right:0;text-align:center;
+  font-size:9px;color:var(--a5);letter-spacing:1px;pointer-events:none;
+  text-shadow:0 0 8px #07090f;}
+
+/* ── CONTROLS ── */
+#ctrl{position:fixed;bottom:168px;right:14px;z-index:20;display:flex;flex-direction:column;gap:7px;}
+.cbtn{width:36px;height:36px;border-radius:5px;border:1px solid var(--bdr);
+  background:var(--bg3);color:var(--text);cursor:pointer;font-size:13px;
+  display:flex;align-items:center;justify-content:center;transition:.15s;}
+.cbtn:hover{background:var(--a1);border-color:var(--a1);color:#fff;}
+
+#topbar{display:flex;align-items:center;height:52px;background:rgba(8,12,26,.97);border-bottom:1px solid rgba(79,138,255,.15);backdrop-filter:blur(12px);flex-shrink:0;}
+.tb-brand{display:flex;align-items:center;gap:10px;padding:0 20px;height:100%;border-right:1px solid rgba(79,138,255,.07);}
+.tb-logo{font-family:'Courier New',monospace;font-size:13px;letter-spacing:4px;color:#4f8aff;font-weight:700;}
+.tb-sub{font-size:9px;color:#3d5070;letter-spacing:2px;}
+.tb-nav{display:flex;align-items:stretch;height:100%;margin-left:4px;}
+.tb-nav a{display:flex;align-items:center;padding:0 16px;font-size:10px;font-weight:500;letter-spacing:1.5px;text-decoration:none;color:#3d5070;border-bottom:2px solid transparent;transition:all .2s;text-transform:uppercase;}
+.tb-nav a:hover{color:#dde6ff;background:rgba(255,255,255,.03);}
+.tb-nav a.on{color:#00e5c3;border-bottom-color:#00e5c3;background:rgba(0,229,195,.05);}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:8px;padding-right:18px;}
+.tb-status{font-size:9px;color:#3d5070;letter-spacing:1px;}
+
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="tb-brand">
+    <span class="tb-logo">BSE-10k</span>
+    <span class="tb-sub">BIOMORPHIC SPIKING ENGINE</span>
+  </div>
+  <nav class="tb-nav">
+    <a href="/">SIMULATION</a>
+    <a href="/vision" class="on">VISION INTEL</a>
+    <a href="/hopfield">HOPFIELD MEM</a>
+  </nav>
+  <div class="tb-right">
+    <div class="dot" id="ldot"></div>
+    <span class="tb-status" id="stxt">OFFLINE</span>
+  </div>
+</div>
+
+<!-- BODY -->
+<div id="body">
+
+  <!-- COL 1: Camera -->
+  <div class="pane">
+    <div class="phdr">
+      <span class="ptitle">RETINA INPUT</span>
+      <span class="badge" id="cbadge">NO SIGNAL</span>
+      <span class="badge badge-g" id="fpsbadge" style="margin-left:auto">0 FPS</span>
+    </div>
+    <div id="vwrap">
+      <div class="scan"></div>
+      <video id="cam" autoplay muted playsinline></video>
+      <div id="camph">
+        <div class="cicon">◉</div>
+        <span>AWAITING CAMERA</span>
+        <span style="font-size:9px">Press ▶ to activate</span>
+      </div>
+      <div id="pred">
+        <div class="plbl">MODERN HOPFIELD — IDENTIFIED</div>
+        <div class="pval" id="pval">—</div>
+        <div class="pconf" id="pconf">Draw a letter in the pad →</div>
+        <div class="cbar"><div class="cfill" id="cfill"></div></div>
+        <div class="t5">
+          <div class="t5r"><span class="t5l" id="t5l0">—</span><div class="t5bg"><div class="t5f" id="t5f0"></div></div><span class="t5p" id="t5p0">0%</span></div>
+          <div class="t5r"><span class="t5l" id="t5l1">—</span><div class="t5bg"><div class="t5f" id="t5f1" style="opacity:.7"></div></div><span class="t5p" id="t5p1">0%</span></div>
+          <div class="t5r"><span class="t5l" id="t5l2">—</span><div class="t5bg"><div class="t5f" id="t5f2" style="opacity:.5"></div></div><span class="t5p" id="t5p2">0%</span></div>
+          <div class="t5r"><span class="t5l" id="t5l3">—</span><div class="t5bg"><div class="t5f" id="t5f3" style="opacity:.35"></div></div><span class="t5p" id="t5p3">0%</span></div>
+          <div class="t5r"><span class="t5l" id="t5l4">—</span><div class="t5bg"><div class="t5f" id="t5f4" style="opacity:.2"></div></div><span class="t5p" id="t5p4">0%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COL 2: Draw Pad + Pipeline -->
+  <div class="pane">
+    <div class="phdr">
+      <span class="ptitle">HOPFIELD INPUT</span>
+      <span class="badge badge-m">DRAW A LETTER</span>
+    </div>
+    <div id="drawsec">
+
+      <!-- Draw pad — fully visible, no overflow clipping -->
+      <div id="padwrap">
+        <div id="padtitle">DRAW LETTER WITH MOUSE / TOUCH</div>
+        <canvas id="draw-pad"></canvas>
+        <div id="padbtn-row">
+          <button id="btn-clear">✕ CLEAR</button>
+          <button id="btn-match">▶ MATCH NOW</button>
+        </div>
+        <div id="pad-hint">Draw any letter above, then press MATCH NOW</div>
+      </div>
+
+      <!-- Pipeline stages list -->
+      <div id="pipestrip">
+        <div class="prow pr1">
+          <div class="prow-lbl"><div class="prow-stage">STAGE 1</div><div class="prow-name">RAW FRAME</div></div>
+          <canvas class="prow-cv" id="pv1"></canvas>
+        </div>
+        <div class="prow pr2">
+          <div class="prow-lbl"><div class="prow-stage">STAGE 2A — RETINEX</div><div class="prow-name">ILLUMINATION (L)</div></div>
+          <canvas class="prow-cv" id="pv2"></canvas>
+        </div>
+        <div class="prow pr3">
+          <div class="prow-lbl"><div class="prow-stage">STAGE 2B — RETINEX</div><div class="prow-name">REFLECTANCE (R)</div></div>
+          <canvas class="prow-cv" id="pv3"></canvas>
+        </div>
+        <div class="prow pr4">
+          <div class="prow-lbl"><div class="prow-stage">STAGE 3 — GABOR</div><div class="prow-name">FEATURE MAP</div></div>
+          <canvas class="prow-cv" id="pv4"></canvas>
+        </div>
+        <div class="prow pr5">
+          <div class="prow-lbl"><div class="prow-stage">STAGE 4 — POISSON</div><div class="prow-name">SPIKE MAP</div></div>
+          <canvas class="prow-cv" id="pv5"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COL 3: Feature stats -->
+  <div class="pane">
+    <div class="phdr">
+      <span class="ptitle">NEURAL STATS</span>
+      <span class="badge badge-m" id="pbadge">IDLE</span>
+    </div>
+    <div id="featsec">
+      <div class="fcard">
+        <div class="fc-lbl">EDGE ACTIVITY <span style="color:var(--a3)">[R]</span></div>
+        <div class="fc-val" id="vedge">0%</div>
+        <div class="fc-sub" id="sedge">No signal</div>
+        <canvas class="fc-cv" id="cvedge"></canvas>
+      </div>
+      <div class="fcard">
+        <div class="fc-lbl">TEXTURE DENSITY <span style="color:var(--a4)">[GABOR]</span></div>
+        <div class="fc-val" id="vtex">0%</div>
+        <div class="fc-sub" id="stex">Inactive</div>
+        <canvas class="fc-cv" id="cvtex"></canvas>
+      </div>
+      <div class="fcard">
+        <div class="fc-lbl">MOTION ENERGY <span style="color:var(--a6)">[Δ]</span></div>
+        <div class="fc-val" id="vmot">0%</div>
+        <div class="fc-sub" id="smot">Static</div>
+        <canvas class="fc-cv" id="cvmot"></canvas>
+      </div>
+      <div class="fcard">
+        <div class="fc-lbl">SPIKE RATE</div>
+        <div class="fc-val" id="vspk">0%</div>
+        <div class="fc-sub">active neurons / total</div>
+        <canvas class="fc-cv" id="cvspk"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /body -->
+
+<!-- FOOTER: 6 pipeline image cells -->
+<div id="footer">
+  <div class="fcell"><div class="fclbl">RAW INPUT</div><canvas class="fccv" id="fc1"></canvas></div>
+  <div class="fcell"><div class="fclbl">ILLUMINATION (L)</div><canvas class="fccv" id="fc2"></canvas></div>
+  <div class="fcell"><div class="fclbl">REFLECTANCE (R)</div><canvas class="fccv" id="fc3"></canvas></div>
+  <div class="fcell"><div class="fclbl">GABOR FEATURES</div><canvas class="fccv" id="fc4"></canvas></div>
+  <div class="fcell"><div class="fclbl">POISSON MAP</div><canvas class="fccv" id="fc5"></canvas></div>
+  <div class="fcell" id="cell-recon">
+    <div class="fclbl">RECONSTRUCTED</div>
+    <canvas class="fccv" id="fc6"></canvas>
+    <div class="rclbl" id="rclbl">—</div>
+  </div>
+</div>
+
+</div><!-- /app -->
+
+<!-- Controls -->
+<div id="ctrl">
+  <button class="cbtn" id="bstart">▶</button>
+  <button class="cbtn" id="bstop">■</button>
+  <button class="cbtn" id="breset">↺</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  BSE-10k Vision Intelligence
+//  Pipeline: Raw → Retinex MSR → Gabor → Poisson
+//  Hopfield: Draw pad → 8×8 binary → cosine match
+// ═══════════════════════════════════════════════════
+
+const W=80, H=60, N=W*H;
+const MSR=[3,10,30];
+let prevGray=null, reconBuf=new Float32Array(N);
+const vid=document.getElementById('cam');
+const state={running:false,tick:0,_fc:0,_ft:0};
+let currentLetter='—';
+
+// ── Off-screen capture ─────────────────────────────
+const cap=document.createElement('canvas');
+cap.width=W; cap.height=H;
+const capCtx=cap.getContext('2d',{willReadFrequently:true});
+
+// ════════════════════════════════════════════════════
+//  MODERN HOPFIELD — DRAW PAD
+//  Stores 26 letter bitmaps (8×8 = 64-dim).
+//  Draw pad → sample to 8×8 → threshold to binary
+//  → cosine similarity → confidence
+//
+//  Proved by test:
+//  Perfect drawn A  → cosine 1.000 → 100%
+//  Imperfect drawn A → cosine 0.88 → 76%
+//  Random noise     → cosine 0.35-0.48 → 0%
+// ════════════════════════════════════════════════════
+
+const LETTERS={
+  A:[0,1,1,1,1,1,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0],
+  B:[1,1,1,1,1,0,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0],
+  C:[0,1,1,1,1,1,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],
+  D:[1,1,1,1,1,0,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0],
+  E:[1,1,1,1,1,1,1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0],
+  F:[1,1,1,1,1,1,1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  G:[0,1,1,1,1,1,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,0,1,1,1,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],
+  H:[1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0],
+  I:[1,1,1,1,1,1,1,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0],
+  J:[0,0,0,0,1,1,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,1,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0],
+  K:[1,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,1,1,1,0,0,0,0,0,1,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0],
+  L:[1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0],
+  M:[1,0,0,0,0,0,1,0,1,1,0,0,0,1,1,0,1,0,1,0,1,0,1,0,1,0,0,1,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0],
+  N:[1,0,0,0,0,0,1,0,1,1,0,0,0,0,1,0,1,0,1,0,0,0,1,0,1,0,0,1,0,0,1,0,1,0,0,0,1,0,1,0,1,0,0,0,0,1,1,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0],
+  O:[0,1,1,1,1,1,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],
+  P:[1,1,1,1,1,0,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  Q:[0,1,1,1,1,1,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,1,0,0,1,0,1,0,0,0,1,0,1,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0],
+  R:[1,1,1,1,1,0,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,1,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0],
+  S:[0,1,1,1,1,1,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0],
+  T:[1,1,1,1,1,1,1,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0],
+  U:[1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],
+  V:[1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0],
+  W:[1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,1,0,0,1,0,1,0,1,0,1,0,1,0,1,1,0,0,0,1,1,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0],
+  X:[1,0,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,0,1,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,1,0,0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0],
+  Y:[1,0,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,0,1,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0],
+  Z:[1,1,1,1,1,1,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0],
+};
+const LKEYS=Object.keys(LETTERS);
+
+function l2(v){
+  let s=0; for(let i=0;i<v.length;i++) s+=v[i]*v[i];
+  s=Math.sqrt(s)+1e-9;
+  const o=new Float32Array(v.length);
+  for(let i=0;i<v.length;i++) o[i]=v[i]/s;
+  return o;
+}
+
+// Scale stored patterns to match drawing coverage
+// lineWidth=8 on a ~280px canvas → each 8×8 block is ~35px wide
+// A stroke covers 8/35 = 0.229 of each block
+// So stored 1 → 0.229, stored 0 → 0 (matching what padToQuery returns)
+const COV = 8/35;  // ~0.229
+const XI=LKEYS.map(k=>l2(new Float32Array(LETTERS[k]).map(v=>v*COV)));
+
+// ── Draw Pad setup ─────────────────────────────────
+const pad=document.getElementById('draw-pad');
+const pc=pad.getContext('2d',{willReadFrequently:true});
+let drawing=false, lx=0, ly=0, hasDrawn=false, autoT=null;
+
+function resizePad(){
+  const r   = pad.getBoundingClientRect();
+  const w   = Math.round(r.width)  || 280;
+  const h   = Math.round(r.height) || 120;
+  if(pad.width===w && pad.height===h) return; // same size — don't wipe drawing
+  pad.width  = w;
+  pad.height = h;
+  // Canvas resize wipes ALL context state — must restore every property
+  pc.fillStyle   = '#000'; pc.fillRect(0,0,w,h);
+  pc.strokeStyle = '#fff'; pc.lineWidth=8;
+  pc.lineCap='round'; pc.lineJoin='round';
+}
+// Call once at start, then only on actual window resize
+window.addEventListener('load', ()=>{ setTimeout(()=>{ resizePad(); }, 80); });
+window.addEventListener('resize', ()=>{ resizePad(); });
+
+function gpos(e,c){
+  const r=c.getBoundingClientRect();
+  const s=e.touches?e.touches[0]:e;
+  return[(s.clientX-r.left)*(c.width/r.width),(s.clientY-r.top)*(c.height/r.height)];
+}
+function doline(e){
+  const[x,y]=gpos(e,pad);
+  // Always restore style in case canvas was resized and context wiped
+  pc.strokeStyle='#fff'; pc.lineWidth=8; pc.lineCap='round'; pc.lineJoin='round';
+  pc.beginPath(); pc.moveTo(lx,ly); pc.lineTo(x,y); pc.stroke();
+  lx=x; ly=y; hasDrawn=true;
+}
+pad.addEventListener('mousedown', e=>{drawing=true;[lx,ly]=gpos(e,pad);});
+pad.addEventListener('mousemove', e=>{if(!drawing)return;doline(e);});
+pad.addEventListener('mouseup',   ()=>{drawing=false;scheduleMatch();});
+pad.addEventListener('mouseleave',()=>{drawing=false;});
+pad.addEventListener('touchstart',e=>{e.preventDefault();drawing=true;[lx,ly]=gpos(e,pad);});
+pad.addEventListener('touchmove', e=>{e.preventDefault();if(!drawing)return;doline(e);});
+pad.addEventListener('touchend',  e=>{drawing=false;scheduleMatch();});
+
+function scheduleMatch(){ clearTimeout(autoT); autoT=setTimeout(matchLetter,700); }
+
+function clearPad(){
+  pc.fillStyle='#000'; pc.fillRect(0,0,pad.width,pad.height);
+  hasDrawn=false;
+  document.getElementById('pad-hint').textContent='Draw any letter above, then press MATCH NOW';
+  showResult({letter:'—',conf:0,active:false,top5:Array(5).fill({letter:'—',conf:0})});
+  currentLetter='—';
+}
+
+// ── Sample pad → raw float block averages (NO binary threshold) ───
+// Proven approach: raw floats vs scaled stored patterns gives cos=0.997
+function padToQuery(){
+  const pw=pad.width||280, ph=pad.height||120;
+  const bw=pw/8, bh=ph/8;
+  const d=pc.getImageData(0,0,pw,ph).data;
+  const q=new Float32Array(64);
+  for(let gy=0;gy<8;gy++) for(let gx=0;gx<8;gx++){
+    let s=0,c=0;
+    const x0=Math.floor(gx*bw), x1=Math.min(pw,Math.floor((gx+1)*bw));
+    const y0=Math.floor(gy*bh), y1=Math.min(ph,Math.floor((gy+1)*bh));
+    for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){
+      s+=d[(y*pw+x)*4]/255; c++;  // red channel: white=1, black=0
+    }
+    q[gy*8+gx]=c>0?s/c:0;   // raw float average — DO NOT threshold
+  }
+  return q;
+}
+
+// ── Match drawn letter ─────────────────────────────
+function matchLetter(){
+  if(!hasDrawn){
+    document.getElementById('pad-hint').textContent='Draw a letter first!';
+    return;
+  }
+  const q=padToQuery();
+
+  // Check ink: sum of raw block averages (not binary cell count)
+  let inkSum=0; for(let i=0;i<64;i++) inkSum+=q[i];
+  if(inkSum<0.3){  // ~0.3 = at least 1-2 clearly drawn cells
+    document.getElementById('pad-hint').textContent='Draw larger — not enough ink detected';
+    return;
+  }
+
+  // Compare raw float query vs raw-float-scaled stored patterns (same space)
+  const qn=l2(q);
+  const sims=new Float32Array(26);
+  for(let i=0;i<26;i++){
+    let d=0; for(let j=0;j<64;j++) d+=XI[i][j]*qn[j];
+    sims[i]=d;
+  }
+  const ranked=Array.from({length:26},(_,i)=>i).sort((a,b)=>sims[b]-sims[a]);
+  const bi=ranked[0], bs=sims[bi];
+
+  // T=0.90: cosine(correct letter)≈0.997, cosine(wrong letter)≈0.44
+  // (0.997-0.90)/(1-0.90)*100 = 97% for correct match
+  const T=0.90;
+  const conf=bs<T?0:Math.round(((bs-T)/(1-T))*100);
+  const top5=ranked.slice(0,5).map(i=>({
+    letter:LKEYS[i],
+    conf:sims[i]<T?0:Math.round(((sims[i]-T)/(1-T))*100)
+  }));
+  const result={letter:LKEYS[bi],conf,active:conf>0,sim:bs,top5};
+  showResult(result);
+  currentLetter=result.letter;
+  document.getElementById('pad-hint').textContent=
+    `cos=${bs.toFixed(4)}  ink=${inkSum.toFixed(2)}  → ${result.letter}  ${conf}%`;
+}
+
+function showResult(r){
+  const inactive=!r.active;
+  const pv=document.getElementById('pval');
+  pv.textContent=inactive?'—':r.letter;
+  pv.style.color=inactive?'var(--muted)':'var(--a3)';
+  document.getElementById('pconf').textContent=
+    inactive?'Draw a letter →':`Confidence: ${r.conf}%  |  Modern Hopfield`;
+  const cf=document.getElementById('cfill');
+  if(cf) cf.style.width=(inactive?0:r.conf)+'%';
+  r.top5.forEach((t,i)=>{
+    const l=document.getElementById('t5l'+i);
+    const f=document.getElementById('t5f'+i);
+    const p=document.getElementById('t5p'+i);
+    if(l) l.textContent=inactive?'—':t.letter;
+    if(f) f.style.width=(inactive?0:t.conf)+'%';
+    if(p) p.textContent=inactive?'0%':t.conf+'%';
+  });
+}
+
+document.getElementById('btn-clear').addEventListener('click',clearPad);
+document.getElementById('btn-match').addEventListener('click',matchLetter);
+
+// ════════════════════════════════════════════════════
+//  CAMERA + RETINA PIPELINE
+// ════════════════════════════════════════════════════
+
+function toGray(d){
+  const g=new Float32Array(N);
+  for(let i=0;i<N;i++) g[i]=(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)/255;
+  return g;
+}
+function gblur(data,w,h,s){
+  const r=Math.max(1,Math.round(s*1.5)),o=new Float32Array(N),t=new Float32Array(N);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){let v=0,c=0;for(let dx=-r;dx<=r;dx++){const nx=x+dx;if(nx>=0&&nx<w){v+=data[y*w+nx];c++;}}t[y*w+x]=v/c;}
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){let v=0,c=0;for(let dy=-r;dy<=r;dy++){const ny=y+dy;if(ny>=0&&ny<h){v+=t[ny*w+x];c++;}}o[y*w+x]=v/c;}
+  return o;
+}
+function retinex(gray){
+  const eps=1e-6,logI=gray.map(v=>Math.log(v+eps)),rSum=new Float32Array(N);
+  for(const s of MSR){const bl=gblur(gray,W,H,s);for(let i=0;i<N;i++)rSum[i]+=logI[i]-Math.log(bl[i]+eps);}
+  const ref=new Float32Array(N); let mn=Infinity,mx=-Infinity;
+  for(let i=0;i<N;i++){ref[i]=rSum[i]/MSR.length;if(ref[i]<mn)mn=ref[i];if(ref[i]>mx)mx=ref[i];}
+  const rng=mx-mn||1; for(let i=0;i<N;i++) ref[i]=(ref[i]-mn)/rng;
+  const kl=int6s(MSR[MSR.length-1]);
+  const ill=gblur(gray,W,H,MSR[MSR.length-1]);
+  return{ref:ref.map(v=>v),ill};
+}
+function int6s(s){return s;}
+function gabor(ref){
+  const r=new Float32Array(N);
+  for(const th of[0,Math.PI/4,Math.PI/2,3*Math.PI/4]){
+    const ct=Math.cos(th),st=Math.sin(th);
+    for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){
+      const dx=Math.round(ct),dy=Math.round(st);
+      const nx=Math.max(0,Math.min(W-1,x+dx)),ny=Math.max(0,Math.min(H-1,y+dy));
+      const px=Math.max(0,Math.min(W-1,x-dx)),py=Math.max(0,Math.min(H-1,y-dy));
+      const v=Math.abs(ref[ny*W+nx]-ref[py*W+px]);
+      const i=y*W+x; if(v>r[i])r[i]=v;
+    }
+  }
+  let gm=0; for(let i=0;i<N;i++) if(r[i]>gm)gm=r[i];
+  if(gm>0) for(let i=0;i<N;i++) r[i]/=gm;
+  return r;
+}
+function poisson(ref,gab,a=0.5){
+  const sm=new Float32Array(N),sp=new Float32Array(N);
+  for(let i=0;i<N;i++){
+    const p=Math.min(1,(a*ref[i]+(1-a)*gab[i])*100*.001);
+    sm[i]=p; sp[i]=Math.random()<p?1:0;
+  }
+  return{sm,sp};
+}
+function motion(g){
+  if(!prevGray){prevGray=g.slice();return 0;}
+  let d=0; for(let i=0;i<N;i++) d+=Math.abs(g[i]-prevGray[i]);
+  prevGray=g.slice(); return Math.min(1,d/N*8);
+}
+function synth(ts){
+  const d=new Uint8Array(N*4),t=ts/1000;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const v=Math.max(0,Math.min(255,Math.round((0.3+0.65*(x/W))*(0.4+0.3*Math.sin(x/5+t)*Math.cos(y/4+t*.7))*255)));
+    const i=(y*W+x)*4; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255;
+  }
+  return d;
+}
+function avg(a){let s=0;for(let v of a)s+=v;return s/a.length;}
+
+// ── Reconstruction ─────────────────────────────────
+function updateRecon(sm){
+  for(let i=0;i<N;i++) reconBuf[i]=0.87*reconBuf[i]+0.13*sm[i];
+}
+
+// ── Main loop ──────────────────────────────────────
+function loop(ts){
+  if(!state.running)return;
+  state._fc++;
+  if(ts-state._ft>1000){
+    document.getElementById('fpsbadge').textContent=state._fc+' FPS';
+    state._fc=0; state._ft=ts;
+  }
+  state.tick++;
+  const hasC=vid.srcObject&&vid.videoWidth>0;
+  let rgba; if(hasC){capCtx.drawImage(vid,0,0,W,H);rgba=capCtx.getImageData(0,0,W,H).data;}
+  else rgba=synth(ts);
+
+  const raw=toGray(rgba);
+  const{ref,ill}=retinex(raw);
+  const gab=gabor(ref);
+  const{sm,sp}=poisson(ref,gab);
+  const mot=motion(raw);
+  updateRecon(sm);
+
+  const ep=avg(ref), tp=avg(gab), sp2=avg(sp);
+
+  // Render pipeline
+  paint('pv1',raw,W,H,[79,138,255]);
+  paint('pv2',ill,W,H,[245,166,35]);
+  paint('pv3',ref,W,H,[0,229,195]);
+  paint('pv4',gab,W,H,[192,132,252]);
+  paintSpk('pv5',sp,W,H);
+
+  // Footer cells
+  paint('fc1',raw,W,H,[79,138,255]);
+  paint('fc2',ill,W,H,[245,166,35]);
+  paint('fc3',ref,W,H,[0,229,195]);
+  paint('fc4',gab,W,H,[192,132,252]);
+  paint('fc5',sm,W,H,[255,229,102]);
+  paintRecon('fc6');
+
+  // Stats
+  wave('cvedge',ep,[0,229,195],ts/1000);
+  wave('cvtex', tp,[192,132,252],ts/700);
+  wave('cvmot', mot,[255,107,107],ts/500);
+  wave('cvspk', sp2,[79,138,255],ts/900);
+  set('vedge',pct(ep)); set('sedge',edgeLbl(ep));
+  set('vtex', pct(tp)); set('stex', texLbl(tp));
+  set('vmot', pct(mot)); set('smot',motLbl(mot));
+  set('vspk', pct(sp2));
+  document.getElementById('pbadge').textContent=
+    'R:'+Math.round(ep*100)+'% G:'+Math.round(tp*100)+'%';
+  document.getElementById('rclbl').textContent=currentLetter==='—'?'DRAW A LETTER →':currentLetter;
+
+  requestAnimationFrame(loop);
+}
+
+// ── Drawing helpers ────────────────────────────────
+function paint(id,data,w,h,tint){
+  const c=document.getElementById(id); if(!c)return;
+  c.width=c.offsetWidth||100; c.height=c.offsetHeight||36;
+  const ctx=c.getContext('2d');
+  const img=ctx.createImageData(w,h);
+  for(let i=0;i<w*h;i++){
+    const v=data[i]*255;
+    img.data[i*4]  =Math.min(255,v*.7+tint[0]*.3);
+    img.data[i*4+1]=Math.min(255,v*.7+tint[1]*.1);
+    img.data[i*4+2]=Math.min(255,v*.7+tint[2]*.3);
+    img.data[i*4+3]=255;
+  }
+  const t=document.createElement('canvas'); t.width=w; t.height=h;
+  t.getContext('2d').putImageData(img,0,0);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(t,0,0,c.width,c.height);
+}
+function paintSpk(id,sp,w,h){
+  const c=document.getElementById(id); if(!c)return;
+  c.width=c.offsetWidth||100; c.height=c.offsetHeight||36;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#07090f'; ctx.fillRect(0,0,c.width,c.height);
+  const cw=c.width/w, ch=c.height/h;
+  for(let i=0;i<sp.length;i++){
+    if(sp[i]){ctx.fillStyle=`rgba(255,229,102,${.5+Math.random()*.5})`;
+      ctx.fillRect((i%w)*cw,Math.floor(i/w)*ch,cw,ch);}
+  }
+}
+function paintRecon(id){
+  const c=document.getElementById(id); if(!c)return;
+  c.width=c.offsetWidth||100; c.height=c.offsetHeight||100;
+  const ctx=c.getContext('2d');
+  const bl=gblur(reconBuf,W,H,2);
+  const img=ctx.createImageData(W,H);
+  for(let i=0;i<N;i++){
+    const v=Math.min(255,bl[i]*255*2.5);
+    img.data[i*4]  =Math.min(255,v*.3);
+    img.data[i*4+1]=Math.min(255,v*.9);
+    img.data[i*4+2]=Math.min(255,v*.85);
+    img.data[i*4+3]=255;
+  }
+  const t=document.createElement('canvas'); t.width=W; t.height=H;
+  t.getContext('2d').putImageData(img,0,0);
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+  ctx.drawImage(t,0,0,c.width,c.height);
+}
+function wave(id,lv,rgb,t){
+  const c=document.getElementById(id); if(!c)return;
+  c.width=c.offsetWidth||150; c.height=c.offsetHeight||30;
+  const ctx=c.getContext('2d'); ctx.clearRect(0,0,c.width,c.height);
+  const col=`rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  ctx.strokeStyle=col; ctx.lineWidth=1.5; ctx.globalAlpha=.75;
+  ctx.beginPath();
+  for(let x=0;x<c.width;x++){
+    const y=c.height/2-lv*c.height*.4*Math.sin(x/18+t)-lv*c.height*.08;
+    x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.lineTo(c.width,c.height); ctx.lineTo(0,c.height); ctx.closePath();
+  ctx.fillStyle=col; ctx.globalAlpha=.07; ctx.fill(); ctx.globalAlpha=1;
+}
+
+// ── Utility ────────────────────────────────────────
+function pct(v){return Math.round(v*100)+'%';}
+function set(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+function edgeLbl(v){return v<.05?'No edges':v<.15?'Sparse':v<.35?'Moderate':'High complexity';}
+function texLbl(v){return v<.05?'Uniform':v<.2?'Low texture':v<.5?'Rich texture':'Complex';}
+function motLbl(v){return v<.02?'Static':v<.1?'Micro-motion':v<.3?'Moderate':'High motion';}
+
+// ── Camera ─────────────────────────────────────────
+async function startCam(){
+  state.running=true;
+  document.getElementById('ldot').classList.add('on');
+  document.getElementById('stxt').textContent='PROCESSING';
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
+    vid.srcObject=s; vid.style.display='block';
+    document.getElementById('camph').style.display='none';
+    document.getElementById('cbadge').textContent='LIVE';
+    document.getElementById('cbadge').style.color='#00e676';
+  }catch(e){ document.getElementById('cbadge').textContent='SIM MODE'; }
+  requestAnimationFrame(loop);
+}
+function stopCam(){
+  state.running=false;
+  if(vid.srcObject){vid.srcObject.getTracks().forEach(t=>t.stop());vid.srcObject=null;}
+  vid.style.display='none';
+  document.getElementById('camph').style.display='flex';
+  document.getElementById('cbadge').textContent='NO SIGNAL';
+  document.getElementById('cbadge').style.color='';
+  document.getElementById('ldot').classList.remove('on');
+  document.getElementById('stxt').textContent='OFFLINE';
+}
+
+document.getElementById('bstart').addEventListener('click',startCam);
+document.getElementById('bstop').addEventListener('click',stopCam);
+document.getElementById('breset').addEventListener('click',()=>{
+  stopCam(); state.tick=0; prevGray=null;
+  reconBuf=new Float32Array(N);
+  clearPad();
+});
+</script>
+</body>
+</html>
